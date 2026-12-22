@@ -1,5 +1,7 @@
 package db
 
+import "time"
+
 type Task struct {
 	ID      string `json:"id"`
 	Date    string `json:"date"`
@@ -18,4 +20,51 @@ func AddTask(task *Task) (int64, error) {
 	}
 
 	return result.LastInsertId()
+}
+func Tasks(limit int, search string) ([]*Task, error) {
+	query := "SELECT id, date, title, comment, repeat FROM scheduler"
+	args := []any{}
+
+	if search != "" {
+		date, err := time.Parse("02.01.2006", search)
+
+		if err == nil {
+			query += " WHERE date = ?"
+			args = append(args, date.Format("20060102"))
+		} else {
+			query += " WHERE title LIKE ? OR comment LIKE ?"
+			pattern := "%" + search + "%"
+			args = append(args, pattern, pattern)
+		}
+	}
+
+	query += " ORDER BY date, id LIMIT ?"
+	args = append(args, limit)
+
+	rows, err := db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	tasks := make([]*Task, 0)
+
+	for rows.Next() {
+		task := &Task{}
+
+		err := rows.Scan(
+			&task.ID,
+			&task.Date,
+			&task.Title,
+			&task.Comment,
+			&task.Repeat,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		tasks = append(tasks, task)
+	}
+
+	return tasks, rows.Err()
 }
