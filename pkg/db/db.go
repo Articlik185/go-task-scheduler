@@ -2,7 +2,7 @@ package db
 
 import (
 	"database/sql"
-	"os"
+	"errors"
 
 	_ "modernc.org/sqlite"
 )
@@ -22,27 +22,15 @@ CREATE INDEX IF NOT EXISTS scheduler_date ON scheduler(date);
 `
 
 func Init(dbFile string) error {
-	_, err := os.Stat(dbFile)
-	install := os.IsNotExist(err)
-
-	if err != nil && !install {
-		return err
-	}
-
-	db, err = sql.Open("sqlite", dbFile)
+	conn, err := sql.Open("sqlite", dbFile)
 	if err != nil {
 		return err
 	}
-
-	if install {
-		_, err = db.Exec(schema)
-		if err != nil {
-			db.Close()
-			return err
-		}
+	if _, err := conn.Exec(schema); err != nil {
+		return errors.Join(err, conn.Close())
 	}
-
-	return db.Ping()
+	db = conn
+	return nil
 }
 
 func Close() error {

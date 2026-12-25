@@ -13,25 +13,22 @@ import (
 
 func addTaskHandler(w http.ResponseWriter, r *http.Request) {
 	var task db.Task
-
 	err := json.NewDecoder(r.Body).Decode(&task)
 	if err != nil {
-		writeJSON(w, map[string]string{"error": "некорректный JSON"})
+		writeError(w, http.StatusBadRequest, "некорректный JSON")
 		return
 	}
-
 	if err := validateTask(&task); err != nil {
-		writeJSON(w, map[string]string{"error": err.Error()})
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	id, err := db.AddTask(&task)
 	if err != nil {
-		writeJSON(w, map[string]string{"error": "не удалось добавить задачу"})
+		writeDBError(w, err)
 		return
 	}
-
-	writeJSON(w, map[string]string{
+	writeJSON(w, http.StatusOK, map[string]string{
 		"id": strconv.FormatInt(id, 10),
 	})
 }
@@ -44,10 +41,10 @@ func validateTask(task *db.Task) error {
 	now := time.Now()
 
 	if task.Date == "" {
-		task.Date = now.Format(dateFormat)
+		task.Date = now.Format(db.DateFormat)
 	}
 
-	date, err := time.Parse(dateFormat, task.Date)
+	date, err := time.Parse(db.DateFormat, task.Date)
 	if err != nil {
 		return errors.New("неверный формат даты")
 	}
@@ -63,7 +60,7 @@ func validateTask(task *db.Task) error {
 
 	if afterNow(now, date) {
 		if task.Repeat == "" {
-			task.Date = now.Format(dateFormat)
+			task.Date = now.Format(db.DateFormat)
 		} else {
 			task.Date = next
 		}
